@@ -119,6 +119,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pad.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,52px)}
 .howto{margin-top:14px;color:var(--muted);font-size:14px;background:var(--bg);border-radius:12px;padding:12px 14px}
 .howto b{color:var(--fg)}
+.thinking{position:absolute;top:10px;right:12px;z-index:4;background:var(--bg);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;display:flex;align-items:center;gap:3px;pointer-events:none;animation:fade .2s}
+.thinking i{width:4px;height:4px;border-radius:50%;background:var(--accent);animation:dot 1s infinite}.thinking i:first-of-type{margin-left:4px}.thinking i:nth-of-type(2){animation-delay:.15s}.thinking i:nth-of-type(3){animation-delay:.3s}
+@keyframes dot{50%{opacity:.2;transform:translateY(-2px)}}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:90;animation:fade .2s}
 /* shared helpers games can use */
 .gbtn{border:1px solid var(--line);background:var(--panel2);padding:9px 14px;border-radius:11px;font-weight:600}
@@ -153,8 +156,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <script>
 /* ===== Night Arcade core ===== */
 const GAMES=[];
-const CATS={arcade:{label:"Arcade",color:"#ff7a59"},puzzle:{label:"Puzzle",color:"#47d7c4"},board:{label:"Board",color:"#ffb547"},cards:{label:"Cards & Dice",color:"#ff5e7e"},duel:{label:"Party & Duel",color:"#8f7bff"},skill:{label:"Skill",color:"#5ab3ff"}};
+const CATS={egypt:{label:"Egyptian",color:"#3a5bd9"},arcade:{label:"Arcade",color:"#ff7a59"},puzzle:{label:"Puzzle",color:"#47d7c4"},board:{label:"Board",color:"#ffb547"},cards:{label:"Cards & Dice",color:"#ff5e7e"},duel:{label:"Party & Duel",color:"#8f7bff"},skill:{label:"Skill",color:"#5ab3ff"}};
 const ico=g=>g.svg?el("span",{class:"svgi",html:g.svg}):g.icon;
+const EGYPT_EXTRA=["dominoes","backgammon","mancala"];
 function registerGame(g){GAMES.push(g)}
 const store={get(k,d){try{const v=localStorage.getItem("na:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("na:"+k,JSON.stringify(v))}catch(e){}}};
 let favs=store.get("favs",[]),recent=store.get("recent",[]);
@@ -183,6 +187,7 @@ function makeCtx(g,mode,stage,statusEl,box){
     over(title,sub,opts={}){if(!alive)return;const ov=el("div",{class:"overlay"},el("div",{class:"box"},el("h2",{},title),sub?el("p",{html:sub}):null,el("div",{class:"grow"},el("button",{class:"btn primary",onclick:()=>{ov.remove();restartGame()}},opts.again||"Play again"),el("button",{class:"btn",onclick:()=>{ov.remove();if(opts.onClose)opts.onClose()}},"Close"))));box.append(ov);cleans.push(()=>ov.remove())},
     on(t,ev,fn,o){t.addEventListener(ev,fn,o);cleans.push(()=>t.removeEventListener(ev,fn,o))},
     timeout(fn,ms){const id=setTimeout(()=>{if(alive)fn()},ms);cleans.push(()=>clearTimeout(id));return id},
+    think(fn,ms=0){const chip=el("div",{class:"thinking"},"CPU is thinking",el("i"),el("i"),el("i"));box.append(chip);const wait=Math.max(ms,850+Math.random()*750);const id=setTimeout(()=>{chip.remove();if(alive)fn()},wait);cleans.push(()=>{clearTimeout(id);chip.remove()});return id},
     interval(fn,ms){const id=setInterval(()=>{if(alive)fn()},ms);cleans.push(()=>clearInterval(id));return id},
     loop(fn){let last=performance.now(),id,stopped=false;const step=t=>{if(!alive||stopped)return;const dt=Math.min(.05,(t-last)/1000);last=t;fn(dt,t);id=requestAnimationFrame(step)};id=requestAnimationFrame(step);const stop=()=>{stopped=true;cancelAnimationFrame(id)};cleans.push(stop);return stop},
     canvas(w,h){const cv=el("canvas");const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+"px";cv.style.aspectRatio=w+"/"+h;cv.style.height="auto";const c2=cv.getContext("2d");c2.scale(dpr,dpr);stage.append(cv);return {cv,g:c2,w,h,pos(e){const r=cv.getBoundingClientRect();const p=e.touches?e.touches[0]||e.changedTouches[0]:e;return {x:(p.clientX-r.left)*w/r.width,y:(p.clientY-r.top)*h/r.height}}}},
@@ -231,7 +236,7 @@ function renderHome(){
     chips.append(mk("all","All"),mk("2p","2 Players",null));
     for(const k in CATS)chips.append(mk(k,CATS[k].label,CATS[k].color));
     w.append(chips);
-    if(cat==="2p")list=list.filter(g=>(g.modes||[]).includes("duo"));else if(cat!=="all")list=list.filter(g=>g.cat===cat);
+    if(cat==="2p")list=list.filter(g=>(g.modes||[]).includes("duo"));else if(cat==="egypt")list=list.filter(g=>g.cat==="egypt"||EGYPT_EXTRA.includes(g.id));else if(cat!=="all")list=list.filter(g=>g.cat===cat);
   }
   if(q)list=list.filter(g=>(g.name+" "+(g.tags||"")+" "+g.cat).toLowerCase().includes(q));
   if(!list.length){w.append(el("div",{class:"emptybox",html:view==="favorites"&&!q?"<b>No favorites yet</b>Tap the star on a game card to save it here.":view==="played"&&!q?"<b>Nothing played yet</b>Open any game and it will show up here.":"<b>No games match</b>Try a different search."}))}
@@ -3070,7 +3075,7 @@ registerGame({
       }
       function aiTurn() {
         busy = true; status(); const tok = ++aiTok;
-        ctx.timeout(() => {
+        ctx.think(() => {
           if (tok !== aiTok || done) return;
           const d = diff.v;
           const m = Chess.search(st, [2, 3, 5][d], [500, 1000, 1300][d], [140, 25, 0][d]);
@@ -3298,7 +3303,7 @@ registerGame({
         status();
         if (!done && solo && side === -1) {
           busy = true; status();
-          ctx.timeout(() => { const m = Checkers.search(b, -1, [2, 4, 7][diff.v]); busy = false; if (m) play(m); }, 450);
+          ctx.think(() => { const m = Checkers.search(b, -1, [2, 4, 7][diff.v]); busy = false; if (m) play(m); }, 450);
         }
       }
       function click(s) {
@@ -3448,7 +3453,7 @@ registerGame({
       }
       function ai() {
         busy = true; status();
-        ctx.timeout(() => {
+        ctx.think(() => {
           const d = diff.v, res = C4.search(b, 2, [2, 5, 9][d]);
           let c = res.best;
           if (d === 0 && Math.random() < 0.35) { const ok = res.scores.filter(([, v]) => v > -50000); if (ok.length) c = ok[Math.random() * ok.length | 0][0]; }
@@ -3555,7 +3560,7 @@ registerGame({
       }
       function ai() {
         busy = true; status();
-        ctx.timeout(() => {
+        ctx.think(() => {
           const d = diff.v, free = b.map((v, i) => v ? -1 : i).filter(i => i >= 0);
           let i;
           const winNow = p => free.find(j => { b[j] = p; const w = TTT.winner(b); b[j] = 0; return w; });
@@ -3688,7 +3693,7 @@ registerGame({
           ctx.timeout(() => ctx.over(w === 3 ? "Draw" : solo ? (w === 1 ? "You win!" : "CPU wins") : (w === 1 ? "X" : "O") + " wins", w === 3 ? "No three small boards in a row." : `Three boards in a row after ${s.n} moves.`), 900);
         } else if (solo && s.turn === 2) {
           busy = true;
-          ctx.timeout(() => { const m2 = UTT.mcts(s, [70, 400, 1100][diff.v]); busy = false; doMove(m2); }, 350);
+          ctx.think(() => { const m2 = UTT.mcts(s, [70, 400, 1100][diff.v]); busy = false; doMove(m2); }, 350);
         }
         status();
       }
@@ -3824,7 +3829,7 @@ registerGame({
         status();
         if (solo && turn === 2) {
           busy = true; status();
-          ctx.timeout(() => { const m = Rev.search(b, 2, [1, 3, 5][diff.v]); busy = false; doMove(m); }, banner ? 1000 : 450);
+          ctx.think(() => { const m = Rev.search(b, 2, [1, 3, 5][diff.v]); busy = false; doMove(m); }, banner ? 1000 : 450);
         }
       }
       function end() {
@@ -3967,7 +3972,7 @@ registerGame({
           for (const j of win) parts.burst(O + (j % N) * SP, O + (j / N | 0) * SP, C.accent, 10);
           const t = turn; ctx.timeout(() => ctx.over(solo ? (t === 1 ? "You win!" : "CPU wins") : (t === 1 ? "Black" : "White") + " wins", `Five in a row after ${n} stones.`), 1000);
         } else if (n === N * N) { done = true; ctx.timeout(() => ctx.over("Draw", "The board is full."), 500); }
-        else { turn = 3 - turn; if (solo && turn === 2) { busy = true; ctx.timeout(() => { const m = Gomoku.best(b, 2, diff.v); busy = false; place(m); }, 380); } }
+        else { turn = 3 - turn; if (solo && turn === 2) { busy = true; ctx.think(() => { const m = Gomoku.best(b, 2, diff.v); busy = false; place(m); }, 380); } }
         status();
       }
       const ptAt = e => { const p = pos(e); const x = Math.round((p.x - O) / SP), y = Math.round((p.y - O) / SP); return x >= 0 && y >= 0 && x < N && y < N ? y * N + x : -1; };
@@ -4093,7 +4098,7 @@ registerGame({
           ctx.sfx(a === b ? "coin" : solo && b > a ? "lose" : "win");
           ctx.timeout(() => ctx.over(a === b ? "Draw" : solo ? (a > b ? "You win!" : "CPU wins") : `Player ${a > b ? 1 : 2} wins`, `Boxes — ${pname(ctx, 0)} ${a} · ${pname(ctx, 1)} ${b}`), 800);
         } else if (solo && turn === 1) {
-          busy = true; ctx.timeout(() => { busy = false; play(Dots.ai(G, ed, diff.v)); }, got.length ? 330 : 480);
+          busy = true; ctx.think(() => { busy = false; play(Dots.ai(G, ed, diff.v)); }, got.length ? 330 : 480);
         }
         status();
       }
@@ -4223,7 +4228,7 @@ registerGame({
         if (r.extra) { msg = { t: 1.2, txt: "Extra turn!" }; ctx.sfx("coin"); const [x, y] = center(p ? 13 : 6); parts.burst(x, y, C.accent, 16); }
         else turn = 1 - turn;
         status();
-        if (solo && turn === 1) { busy = true; status(); ctx.timeout(() => { busy = false; const m = Kalah.search(a, 1, [2, 5, 9][diff.v]); if (m != null) play(m); }, 550); }
+        if (solo && turn === 1) { busy = true; status(); ctx.think(() => { busy = false; const m = Kalah.search(a, 1, [2, 5, 9][diff.v]); if (m != null) play(m); }, 550); }
       }
       function pitAt(e) {
         const p = pos(e);
@@ -4640,7 +4645,7 @@ registerGame({
       function startTurn() {
         if (roundOver) return;
         busy = false;
-        if (isCpu(turn)) { busy = true; renderDom(); relayout(); ctx.timeout(cpuStep, 650); return; }
+        if (isCpu(turn)) { busy = true; renderDom(); relayout(); ctx.think(cpuStep, 650); return; }
         if (duo) {
           hidden = true; sel = null; relayout(); renderDom();
           handoff(ctx, root, names[turn] + "'s turn", "Hand hidden — " + names[turn] + ", tap to reveal your tiles.", () => { hidden = false; relayout(); renderDom(); hint(); });
@@ -5247,7 +5252,7 @@ registerGame({
       function startTurn() {
         if (over) return;
         draws = 0; busy = false;
-        if (isCpu(turn)) { busy = true; render(); ctx.timeout(cpuStep, 700); return; }
+        if (isCpu(turn)) { busy = true; render(); ctx.think(cpuStep, 700); return; }
         if (duo) { hidden = true; render(); handoff(ctx, root, names[turn] + "'s turn", "Hand hidden — " + names[turn] + ", tap to reveal.", () => { hidden = false; render(); hint(); }); return; }
         render(); hint();
       }
@@ -5657,7 +5662,7 @@ registerGame({
       function startTurn() {
         if (over) return;
         phase = "roll"; dice = []; used = []; made = []; sel = null; seqs = null;
-        if (isCpu(turn)) { say("CPU is rolling…", pc[1]); ui(); ctx.timeout(() => doRoll(), 600); }
+        if (isCpu(turn)) { say("CPU is rolling…", pc[1]); ui(); ctx.think(() => doRoll(), 600); }
         else { say(`<span style="color:${pc[turn]}">${duo ? names[turn] + "'s" : "Your"} turn</span> — roll the dice`); ui(); }
       }
       function humanRoll() { if (phase !== "roll" || isCpu(turn) || busy || over) return; doRoll(); }
@@ -5903,7 +5908,7 @@ registerGame({
         }
         if (v === 6) msg += " — six, roll again!"; else turn = 1 - turn;
         busy = false; status();
-        if (isCpu(turn)) { busy = true; status(); ctx.timeout(doRoll, 700); }
+        if (isCpu(turn)) { busy = true; status(); ctx.think(doRoll, 700); }
       }
       cv.addEventListener("pointerdown", () => humanRoll());
       ctx.onKey((k, d) => { if (d && (k === " " || k === "Enter")) humanRoll(); });
@@ -6042,7 +6047,7 @@ registerGame({
       function startTurn() {
         if (over) return;
         phase = "roll"; movable = [];
-        if (isCpu(turn)) { say(`${label(turn)} is rolling…`, COL[turn]); status(); ctx.timeout(doRoll, 550); }
+        if (isCpu(turn)) { say(`${label(turn)} is rolling…`, COL[turn]); status(); ctx.think(doRoll, 550); }
         else { say(`<span style="color:${COL[turn]}">${label(turn)}</span> — roll the die`); status(); }
       }
       function humanRoll() { if (phase !== "roll" || isCpu(turn) || busy || over) return; doRoll(); }
@@ -6056,7 +6061,7 @@ registerGame({
           if (!movable.length) { say(`${label(turn)} rolled ${die} — no moves`, C.muted); phase = "wait"; status(); ctx.timeout(() => die === 6 ? startTurn() : nextPlayer(), 900); return; }
           phase = "pick"; status();
           const distinct = new Set(movable.map(t => t.r));
-          if (isCpu(turn)) ctx.timeout(() => moveTok(cpuPick()), 450);
+          if (isCpu(turn)) ctx.think(() => moveTok(cpuPick()), 450);
           else if (distinct.size === 1) ctx.timeout(() => moveTok(movable[0]), 300);
           else say(`Rolled <b>${die}</b> — tap a glowing token`, COL[turn]);
         }, 560);
@@ -6355,7 +6360,7 @@ registerGame({
         ctx.timeout(() => {
           shooter = 1 - me; busy = false;
           if (duo) { render(); handoff(ctx, root, names[shooter] + "'s turn", "Pass the device to " + names[shooter] + ".", () => { msg = ""; render(); }); }
-          else if (shooter === 1) { render(); busy = true; ctx.timeout(() => { busy = false; shoot(1, aiPick()); }, 650); }
+          else if (shooter === 1) { render(); busy = true; ctx.think(() => { busy = false; shoot(1, aiPick()); }, 650); }
           else render();
         }, duo ? 1200 : 700);
       }
@@ -8702,6 +8707,685 @@ registerGame({
   });
 
 /*__NEXT__*/
+})();
+
+</script>
+<script>
+/* 07-egypt.js */
+/* 07-egypt.js — Night Arcade: Basra, Shayeb, Seega (Egyptian classics) */
+(function () {
+  const SU = ["♠", "♥", "♦", "♣"], RK = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  const isRed = s => s === 1 || s === 2;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const deck52 = () => { const d = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) d.push({ r, s, id: s * 13 + r }); return d; };
+  const cname = c => RK[c.r] + SU[c.s];
+  const CSS = `
+.eg-card{position:relative;width:var(--cw,60px);aspect-ratio:5/7;border-radius:calc(var(--cw,60px)*.12);background:linear-gradient(160deg,#fffdf7,#ece4d2);box-shadow:0 1px 0 #fff inset,0 2px 6px #0009;color:#1d1a2b;font-family:var(--body);font-weight:700;flex:none;overflow:hidden;user-select:none;-webkit-user-select:none;transition:transform .15s,box-shadow .15s,filter .2s}
+.eg-card.red{color:#d42a4c}
+.eg-card .ci{position:absolute;left:7%;top:4%;display:flex;flex-direction:column;align-items:center;line-height:.95;font-size:calc(var(--cw,60px)*.3);letter-spacing:-.04em}
+.eg-card .ci i{font-style:normal;font-size:.8em}
+.eg-card .cc{position:absolute;left:0;right:0;top:30%;bottom:0;display:grid;place-items:center;font-size:calc(var(--cw,60px)*.56);line-height:1;padding-left:12%}
+.eg-card .cc.face{font-family:var(--display);font-size:calc(var(--cw,60px)*.46)}
+.eg-card.back{background:repeating-linear-gradient(45deg,#c9902b 0 5px,#a8731a 5px 10px);box-shadow:0 0 0 2px #fff1c9 inset,0 2px 6px #0009}
+.eg-card.back>*{display:none}
+.eg-card.back::after{content:"";position:absolute;inset:12%;border:2px solid #fff6;border-radius:5px;background:radial-gradient(circle,#13111dcc 0 16%,transparent 18%)}
+.eg-card.hl{box-shadow:0 0 0 3px var(--accent),0 0 16px #ffb547aa;transform:translateY(-8px)}
+.eg-card.can{box-shadow:0 0 0 2px #7be36b,0 2px 8px #0009}
+.eg-card.dim{filter:brightness(.55)}
+.eg-card.opt{box-shadow:0 0 0 3px var(--cool),0 0 14px #2ee6c488;animation:egPulse 1s infinite}
+@keyframes egPulse{50%{transform:translateY(-4px)}}
+.eg-card.land{animation:egLand .38s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes egLand{from{transform:translateY(90px) scale(1.25) rotate(-8deg);opacity:0}}
+.eg-card.deal{animation:egDeal .45s cubic-bezier(.2,.9,.3,1) backwards}
+@keyframes egDeal{from{transform:translateY(-120px) scale(.6);opacity:0}}
+.eg-card.takeDn{animation:egTD .5s ease-in forwards}.eg-card.takeUp{animation:egTU .5s ease-in forwards}
+@keyframes egTD{30%{box-shadow:0 0 0 3px var(--accent),0 0 22px #ffb547;transform:scale(1.08)}to{transform:translateY(190px) scale(.4);opacity:0}}
+@keyframes egTU{30%{box-shadow:0 0 0 3px var(--accent),0 0 22px #ffb547;transform:scale(1.08)}to{transform:translateY(-190px) scale(.4);opacity:0}}
+.eg-btn{font:700 14px var(--body);color:var(--fg);background:var(--panel2,#24203a);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.eg-btn:hover{border-color:var(--accent)}
+.eg-btn.pri{background:var(--accent);color:#1b1305;border-color:var(--accent)}
+.eg-pop{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;font:900 38px var(--display);color:var(--accent);text-shadow:0 0 18px #ffb547,0 3px 0 #7a4b00;animation:egPop 1.2s ease-out forwards;white-space:nowrap}
+@keyframes egPop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}20%{transform:translate(-50%,-50%) scale(1.25);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-90%) scale(1);opacity:0}}
+.eg-conf{position:absolute;left:50%;top:45%;font-size:20px;z-index:19;pointer-events:none;animation:egConf 1.1s ease-out forwards}
+@keyframes egConf{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+`;
+
+  /* ============================ BASRA ============================ */
+  const BA_CSS = `
+.ba-wrap{width:100%;max-width:460px;display:flex;flex-direction:column;gap:8px;position:relative}
+.ba-bar{display:flex;align-items:center;gap:8px;min-height:36px;font-weight:700;font-size:14px}
+.ba-bar .nm{font-family:var(--display);font-size:13px;letter-spacing:.04em}
+.ba-bar .bk{display:flex;padding-left:16px}.ba-bar .bk .eg-card{--cw:24px;margin-left:-16px}
+.ba-bar .sp{flex:1}
+.ba-table{position:relative;min-height:190px;border-radius:18px;border:2px solid #b8862b;background:radial-gradient(ellipse at 50% 40%,#1f6b4a,#0f3d2a 75%);box-shadow:0 0 0 3px #3a2a0a,0 8px 24px #0008 inset;padding:12px 8px;display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-content:center;--cw:54px;overflow:hidden}
+.ba-table .em{color:#ffffff66;font-weight:600;align-self:center}
+.ba-table .eg-card{cursor:default}
+.ba-msg{min-height:20px;text-align:center;font-size:13px;color:var(--muted)}
+.ba-opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:0}
+.ba-hand{display:flex;gap:8px;justify-content:center;--cw:66px;min-height:100px;position:relative;padding-top:8px}
+.ba-hand .eg-card{cursor:pointer}
+.ba-cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#13111dee;border-radius:14px;z-index:3;flex-direction:column;gap:8px}
+.ba-sum{position:absolute;inset:0;z-index:30;background:#13111df2;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.ba-sum h3{margin:0;font:400 20px var(--display);color:var(--accent);text-align:center}
+.ba-sum table{width:100%;border-collapse:collapse;font-size:14px}
+.ba-sum td{padding:4px 6px;border-bottom:1px solid var(--line)}.ba-sum td+td,.ba-sum th+th{text-align:right}
+.ba-sum tr.tot td{font-weight:800;font-size:16px;border-bottom:0}
+`;
+
+  // number cards (A..10) value = rank. returns array of option arrays (arrays of table cards)
+  function basraOptions(c, T) {
+    if (!T.length) return [];
+    if (c.r === 11 || (c.r === 7 && c.s === 2)) return [T.slice()];
+    if (c.r >= 12) { const eq = T.filter(x => x.r === c.r); return eq.length ? [eq] : []; }
+    const nums = T.filter(x => x.r <= 10), same = nums.filter(x => x.r === c.r);
+    if (nums.length > 12) return same.length ? [same] : [];
+    const n = nums.length, N = 1 << n, sums = new Int16Array(N), valid = new Uint8Array(N);
+    for (let m = 1; m < N; m++) { const lb = m & -m; sums[m] = sums[m ^ lb] + nums[31 - Math.clz32(lb)].r; }
+    valid[0] = 1;
+    for (let m = 1; m < N; m++) {
+      const lb = m & -m, rest = m ^ lb;
+      for (let s = rest; ; s = (s - 1) & rest) {
+        const g = s | lb;
+        if (sums[g] === c.r && valid[m ^ g]) { valid[m] = 1; break; }
+        if (!s) break;
+      }
+    }
+    let must = 0; nums.forEach((x, i) => { if (x.r === c.r) must |= 1 << i; });
+    const res = [];
+    for (let m = 1; m < N; m++) if (valid[m] && (m & must) === must) res.push(m);
+    res.sort((a, b) => bits(b) - bits(a));
+    return res.slice(0, 8).map(m => nums.filter((_, i) => m >> i & 1));
+  }
+  const bits = m => { let k = 0; while (m) { k += m & 1; m >>= 1; } return k; };
+
+  registerGame({
+    id: "basra", name: "Basra · بصرة", icon: "🃏", cat: "egypt", modes: ["solo", "duo"], soloLabel: "vs CPU",
+    tags: "egyptian cards basra bsra fishing",
+    help: "Play a card from your hand each turn. It captures table cards of the <b>same rank</b>, or any group of number cards (A=1…10) that <b>adds up</b> to its value — if several choices exist, tap the group you want. <b>Q/K</b> only take equal ranks. A <b>Jack</b> and the <b>7♦</b> sweep the whole table. No capture: the card stays on the table. Clearing the table with a non-Jack card is a <b>Basra (+10)</b>. Hand score: most cards +30, Basra +10 each, Jacks &amp; Aces +1, 2♣ +2, 10♦ +3. First to <b>101</b> wins. In 2-player mode pass the device when the screen says so. Keys 1–4 play a card.",
+    init(root, ctx) {
+      const el = ctx.el, duo = ctx.mode === "duo";
+      root.append(el("style", { html: CSS + BA_CSS }));
+      const names = duo ? ["Player 1", "Player 2"] : ["You", "CPU"], cols = [ctx.colors.p1, ctx.colors.p2];
+      let total = [0, 0], handNo = 0, dealer = 0;
+      let deck, table, hands, pile, basras, lastCap, turn, busy, covered, selecting, fx = null, msg = "", over = false, dealt = false;
+
+      const wrap = el("div", { class: "ba-wrap" });
+      const oppBar = el("div", { class: "ba-bar" }), tableEl = el("div", { class: "ba-table" }), msgEl = el("div", { class: "ba-msg" });
+      const optsEl = el("div", { class: "ba-opts" }), meBar = el("div", { class: "ba-bar" }), handEl = el("div", { class: "ba-hand" });
+      wrap.append(oppBar, tableEl, msgEl, optsEl, handEl, meBar); root.append(wrap);
+
+      const pv = c => (c.r === 11 || c.r === 1 ? 1 : 0) + (c.r === 2 && c.s === 3 ? 2 : 0) + (c.r === 10 && c.s === 2 ? 3 : 0);
+      const me = () => duo ? turn : 0;
+
+      function newHand() {
+        handNo++; dealer = 1 - dealer; deck = shuffle(deck52());
+        table = deck.splice(0, 4);
+        for (let i = 0; i < table.length; i++) if (table[i].r === 11) { const j = deck.findIndex(x => x.r !== 11); [table[i], deck[j]] = [deck[j], table[i]]; }
+        hands = [deck.splice(0, 4), deck.splice(0, 4)]; pile = [[], []]; basras = [0, 0]; lastCap = -1; turn = 1 - dealer;
+        msg = `Hand ${handNo} — ${names[dealer]} dealt. ${names[turn]} ${duo || turn ? "plays" : "play"} first.`; selecting = null; dealt = true; fx = null;
+        begin();
+      }
+      function begin() {
+        selecting = null; busy = true;
+        if (duo) { covered = true; render(); return; }
+        covered = false;
+        if (turn === 1) { render(); ctx.think(cpuMove); } else { busy = false; render(); }
+      }
+      function mini(c) { return el("span", { style: "font-weight:800;color:" + (isRed(c.s) ? "#ff6b86" : "#e8e4f5") }, cname(c)); }
+      function status() {
+        ctx.status(`<span class="pill">Hand ${handNo}</span><span class="pill" style="color:${cols[0]}">${names[0]} ${total[0]}</span><span class="pill" style="color:${cols[1]}">${names[1]} ${total[1]}</span><span class="pill">Deck ${deck.length}</span><span class="pill" style="color:${cols[turn]}">${over ? "" : (duo ? names[turn] + "'s turn" : turn ? "CPU's turn" : "Your turn")}</span>`);
+      }
+      function barFill(bar, p, top) {
+        bar.innerHTML = "";
+        const bk = el("div", { class: "bk" }); if (top) for (let i = 0; i < hands[p].length; i++) bk.append(el("div", { class: "eg-card back" }));
+        bar.append(...[el("span", { class: "nm", style: "color:" + cols[p] }, names[p]), top ? bk : null, el("span", { class: "sp" }),
+          el("span", { class: "pill" }, `Captured ${pile[p].length}`), basras[p] ? el("span", { class: "pill", style: "color:var(--accent)" }, `Basra ×${basras[p]}`) : null].filter(Boolean));
+      }
+      function render() {
+        const m = me(), o = 1 - m;
+        barFill(oppBar, o, true); barFill(meBar, m, false);
+        tableEl.innerHTML = "";
+        if (!table.length) tableEl.append(el("span", { class: "em" }, "Table is empty"));
+        const optSet = new Set(selecting ? selecting.opts.flat().map(x => x.id) : []);
+        for (const c of table) {
+          let cls = ""; if (fx && fx.land === c.id) cls = "land"; if (fx && fx.take && fx.take.has(c.id)) cls = fx.dn ? "takeDn" : "takeUp";
+          if (optSet.has(c.id)) cls += " opt";
+          const card = cardEl(c, true, cls); card.dataset.id = c.id;
+          card.addEventListener("click", () => tapTable(c)); tableEl.append(card);
+        }
+        msgEl.innerHTML = ""; msgEl.append(msg);
+        optsEl.innerHTML = "";
+        if (selecting) {
+          selecting.opts.forEach((o2, i) => {
+            const b = el("button", { class: "eg-btn", onclick: () => choose(i) }, `${i + 1}. `, ...o2.flatMap(x => [mini(x), " "]));
+            const hi = on => o2.forEach(x => { const t = tableEl.querySelector(`[data-id="${x.id}"]`); if (t) t.classList.toggle("hl", on); });
+            b.addEventListener("mouseenter", () => hi(true)); b.addEventListener("mouseleave", () => hi(false));
+            optsEl.append(b);
+          });
+          optsEl.append(el("button", { class: "eg-btn", onclick: () => { selecting = null; render(); } }, "Cancel"));
+        }
+        handEl.innerHTML = "";
+        hands[m].forEach((c, i) => {
+          let cls = dealt ? "deal" : "";
+          if (covered) { handEl.append(cardEl(c, false, cls)); return; }
+          if (selecting && selecting.card === c) cls += " hl";
+          else if (selecting) cls += " dim";
+          else if (!busy && basraOptions(c, table).length) cls += " can";
+          const ce = cardEl(c, true, cls); ce.style.animationDelay = i * 60 + "ms"; ce.addEventListener("click", () => tapHand(c)); handEl.append(ce);
+        });
+        dealt = false;
+        if (covered && !over) handEl.append(el("div", { class: "ba-cover" },
+          el("div", { style: "font-weight:700" }, `Pass the device to `, el("span", { style: "color:" + cols[turn] }, names[turn])),
+          el("button", { class: "eg-btn pri", onclick: () => { covered = false; busy = false; render(); } }, "Tap to reveal your hand")));
+        status();
+      }
+      function cardEl(c, up, cls) {
+        if (!up) return el("div", { class: "eg-card back " + (cls || "") });
+        return el("div", { class: "eg-card" + (isRed(c.s) ? " red" : "") + " " + (cls || "") },
+          el("div", { class: "ci" }, el("b", {}, RK[c.r]), el("i", {}, SU[c.s])), el("div", { class: "cc" + (c.r > 10 ? " face" : "") }, c.r > 10 ? RK[c.r] : SU[c.s]));
+      }
+      function tapHand(c) {
+        if (busy || over || covered) return;
+        const opts = basraOptions(c, table);
+        if (opts.length > 1) { selecting = { card: c, opts }; ctx.sfx("click"); render(); return; }
+        play(turn, c, opts[0] || null);
+      }
+      function tapTable(t) {
+        if (!selecting || busy) return;
+        const idx = selecting.opts.map((o, i) => o.includes(t) ? i : -1).filter(i => i >= 0);
+        if (idx.length === 1) choose(idx[0]);
+      }
+      function choose(i) { const s = selecting; selecting = null; play(turn, s.card, s.opts[i]); }
+
+      function play(p, c, opt) {
+        busy = true; selecting = null;
+        const before = table.slice(), bottom = (duo ? p === turn : p === 0);
+        hands[p] = hands[p].filter(x => x !== c); table.push(c);
+        fx = { land: c.id }; msg = ""; ctx.sfx("flip"); render();
+        if (!opt) {
+          msg = `${names[p]} played ${cname(c)} — no capture.`;
+          ctx.timeout(() => { fx = null; next(p); }, 600); return;
+        }
+        ctx.timeout(() => {
+          const ids = new Set([c.id, ...opt.map(x => x.id)]);
+          fx = { take: ids, dn: bottom }; ctx.sfx("coin"); render();
+          ctx.timeout(() => {
+            table = table.filter(x => !ids.has(x.id)); pile[p].push(c, ...opt); lastCap = p; fx = null;
+            const clear = !table.length && c.r !== 11 && (!(c.r === 7 && c.s === 2) || before.every(x => x.r <= 10));
+            msg = `${names[p]} took ${[c, ...opt].map(cname).join(" ")}.`;
+            if (clear) { basras[p]++; msg = `${names[p]} swept the table with ${cname(c)} — BASRA!`; celebrate(); }
+            render();
+            ctx.timeout(() => next(p), clear ? 1300 : 350);
+          }, 520);
+        }, 650);
+      }
+      function celebrate() {
+        ctx.sfx("win");
+        tableEl.append(el("div", { class: "eg-pop" }, "BASRA! +10"));
+        const em = ["✨", "🪙", "⭐", "🔺", "🏺", "☥"];
+        for (let i = 0; i < 18; i++) {
+          const a = Math.random() * 6.28, d = 70 + Math.random() * 110;
+          tableEl.append(el("div", { class: "eg-conf", style: `--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--rot:${Math.random() * 360}deg` }, em[i % em.length]));
+        }
+      }
+      function next(p) {
+        if (!hands[0].length && !hands[1].length) {
+          if (deck.length) { hands = [deck.splice(0, 4), deck.splice(0, 4)]; dealt = true; msg = "New cards dealt."; ctx.sfx("flip"); }
+          else return endHand();
+        }
+        turn = 1 - p; begin();
+      }
+      function handScore(p) {
+        const P = pile[p], rows = [];
+        const most = P.length > pile[1 - p].length ? 30 : 0;
+        rows.push([`Most cards (${P.length})`, most]);
+        if (basras[p]) rows.push([`Basra ×${basras[p]}`, basras[p] * 10]);
+        const ja = P.filter(c => c.r === 11 || c.r === 1).length; rows.push([`Jacks & Aces (${ja})`, ja]);
+        if (P.some(c => c.r === 2 && c.s === 3)) rows.push(["2♣", 2]);
+        if (P.some(c => c.r === 10 && c.s === 2)) rows.push(["10♦", 3]);
+        return { rows, sum: rows.reduce((a, r) => a + r[1], 0) };
+      }
+      function endHand() {
+        if (table.length && lastCap >= 0) { pile[lastCap].push(...table); }
+        table = []; busy = true; fx = null; msg = lastCap >= 0 ? `${names[lastCap]} takes the remaining table cards.` : "";
+        const sc = [handScore(0), handScore(1)]; total[0] += sc[0].sum; total[1] += sc[1].sum;
+        render();
+        const fin = (total[0] >= 101 || total[1] >= 101) && total[0] !== total[1];
+        const winner = total[0] > total[1] ? 0 : 1;
+        const all = [...new Set([...sc[0].rows.map(r => r[0].replace(/ \(.*\)| ×\d+/, "")), ...sc[1].rows.map(r => r[0].replace(/ \(.*\)| ×\d+/, ""))])];
+        const body = el("table", {}, el("tr", {}, el("th", {}, ""), el("th", { style: "color:" + cols[0] }, names[0]), el("th", { style: "color:" + cols[1] }, names[1])));
+        const find = (s, k) => { const r = s.rows.find(r => r[0].replace(/ \(.*\)| ×\d+/, "") === k); return r ? r[1] : 0; };
+        for (const k of all) body.append(el("tr", {}, el("td", {}, k.startsWith("Most") ? `Most cards (${pile[0].length}–${pile[1].length})` : k === "Basra" ? "Basra ×" + basras.join("/") : k), el("td", {}, "+" + find(sc[0], k)), el("td", {}, "+" + find(sc[1], k))));
+        body.append(el("tr", { class: "tot" }, el("td", {}, "Hand"), el("td", {}, "+" + sc[0].sum), el("td", {}, "+" + sc[1].sum)));
+        body.append(el("tr", { class: "tot" }, el("td", {}, "Match (to 101)"), el("td", {}, total[0]), el("td", {}, total[1])));
+        const panel = el("div", { class: "ba-sum" }, el("h3", {}, `Hand ${handNo} result`), body,
+          el("button", { class: "eg-btn pri", onclick: () => { panel.remove(); if (fin) finish(winner); else newHand(); } }, fin ? "See result" : "Next hand"));
+        wrap.append(panel); ctx.sfx("coin");
+      }
+      function finish(w) {
+        over = true; busy = true; status();
+        const youWin = duo || w === 0;
+        ctx.sfx(youWin ? "win" : "lose");
+        if (!duo) ctx.submit(total[0] - total[1]);
+        ctx.over(duo ? `${names[w]} wins!` : (w === 0 ? "You win!" : "CPU wins"), `Final score <b>${total[0]}</b> – <b>${total[1]}</b> after ${handNo} hand${handNo > 1 ? "s" : ""}.`);
+      }
+
+      /* ---- CPU ---- */
+      function unseen() {
+        const seen = new Set([...hands[1], ...table, ...pile[0], ...pile[1]].map(x => x.id));
+        return deck52().filter(x => !seen.has(x.id));
+      }
+      function basraRisk(tbl, un, n) {
+        if (!tbl.length || !n || !un.length) return 0;
+        if (tbl.some(x => x.r === 11)) return 0;
+        let safe = 1; const U = un.length, allNum = tbl.every(x => x.r <= 10);
+        for (let v = 1; v <= 13; v++) {
+          const cnt = un.filter(x => x.r === v).length; if (!cnt) continue;
+          let clears;
+          if (v >= 12) clears = tbl.every(x => x.r === v);
+          else clears = allNum && basraOptions({ r: v, s: 0 }, tbl).some(o => o.length === tbl.length);
+          if (clears) safe *= Math.pow(1 - cnt / U, n);
+        }
+        if (allNum && un.some(x => x.r === 7 && x.s === 2)) safe *= 1 - n / U;
+        return 1 - safe;
+      }
+      function cpuMove() {
+        const hand = hands[1], un = unseen(), n = hands[0].length; let best = null;
+        for (const c of hand) {
+          const opts = basraOptions(c, table), special = c.r === 11 || (c.r === 7 && c.s === 2);
+          if (!opts.length) {
+            const v = -(pv(c) * 1.4 + (special ? 2.5 : 0) + (c.r > 11 ? 0.3 : 0) + 10 * basraRisk(table.concat(c), un, n)) + Math.random() * 0.2;
+            if (!best || v > best.v) best = { c, opt: null, v };
+          } else for (const o of opts) {
+            const got = [c, ...o], ids = new Set(o.map(x => x.id)), rest = table.filter(x => !ids.has(x.id));
+            let v = got.reduce((a, x) => a + pv(x) + 0.8, 0) - (special ? 1.5 : 0);
+            if (!rest.length && c.r !== 11 && (!(c.r === 7 && c.s === 2) || table.every(x => x.r <= 10))) v += 10;
+            v -= 10 * basraRisk(rest, un, n); v += Math.random() * 0.2;
+            if (!best || v > best.v) best = { c, opt: o, v };
+          }
+        }
+        play(1, best.c, best.opt);
+      }
+      ctx.onKey((k, down) => {
+        if (!down || busy || over || covered) return;
+        const i = "1234".indexOf(k); if (i < 0) return;
+        if (selecting) { if (i < selecting.opts.length) choose(i); return; }
+        const c = hands[me()][i]; if (c) tapHand(c);
+      });
+      newHand();
+    }
+  });
+
+  /* ============================ SHAYEB ============================ */
+  const SH_CSS = `
+.sh-wrap{width:100%;max-width:460px;display:flex;flex-direction:column;gap:8px;position:relative}
+.sh-seats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sh-seat{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:8px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;transition:border-color .2s,box-shadow .2s;min-height:92px}
+.sh-seat.cur{border-color:var(--accent);box-shadow:0 0 14px #ffb54755}
+.sh-seat.src{border-color:var(--cool)}
+.sh-seat.out{opacity:.55}
+.sh-av{font-size:24px;line-height:1}.sh-nm{font:700 13px var(--body)}
+.sh-mini{display:flex;height:34px;align-items:center;--cw:24px}.sh-mini .eg-card{margin-left:-14px}.sh-mini .eg-card:first-child{margin-left:0}
+.sh-tag{font-size:12px;color:var(--muted);font-weight:600}
+.sh-felt{position:relative;min-height:168px;border-radius:50% / 30%;border:2px solid #b8862b;background:radial-gradient(ellipse,#1f6b4a,#0f3d2a 80%);box-shadow:0 0 0 3px #3a2a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 18px;text-align:center;overflow:hidden}
+.sh-pair{display:flex;gap:4px;--cw:42px;min-height:59px}
+.sh-pair .eg-card.ph{opacity:.15}
+.sh-msg{font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 2px #000;min-height:18px}
+.sh-lane{min-height:88px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center}
+.sh-fan{display:flex;justify-content:center;padding:6px 0 0}
+.sh-fan .eg-card{cursor:default}.sh-fan.act .eg-card{cursor:pointer}.sh-fan.act .eg-card:hover{transform:translateY(-8px)}
+.sh-fan .eg-card.new{box-shadow:0 0 0 3px var(--accent),0 0 14px #ffb547aa;transform:translateY(-10px)}
+.sh-fan .eg-card.pk{box-shadow:0 0 0 3px var(--hot),0 0 14px #ff4d6d99;transform:translateY(-12px)}
+.sh-fan .eg-card.pair{box-shadow:0 0 0 3px #7be36b,0 0 14px #7be36b88}
+`;
+  registerGame({
+    id: "shayeb", name: "Shayeb · الشايب", icon: "👴", cat: "egypt", modes: ["solo"], soloLabel: "vs 3 CPU",
+    tags: "old maid egyptian cards king pairs",
+    help: "Everyone discards pairs of equal rank. One King was removed, so <b>one King can never be paired</b> — that card is the <b>Shayeb</b> (the old man). On your turn <b>tap a face-down card</b> in the neighbour's hand to draw it; if it pairs with a card you hold, the pair is discarded. Empty your hand and you're safe. Whoever is left holding the Shayeb loses. Your best survival streak is saved.",
+    init(root, ctx) {
+      const el = ctx.el;
+      root.append(el("style", { html: CSS + SH_CSS }));
+      const NM = ["You", "Karim", "Nour", "Omar"], AV = ["🙂", "🧔", "👩‍🦰", "👳"];
+      let hands, discards = 0, cur = 0, busy = true, fx = {}, msg = "", lastPair = null, over = false, fast = false, newId = null, firstPhase = true;
+      const stats = () => ctx.store.get("shayeb-stats", { g: 0, l: 0, cur: 0, best: 0, ls: 0 });
+      const wrap = el("div", { class: "sh-wrap" }), seatsEl = el("div", { class: "sh-seats" }), felt = el("div", { class: "sh-felt" }), lane = el("div", { class: "sh-lane" }), mine = el("div", {});
+      wrap.append(seatsEl, felt, lane, mine); root.append(wrap);
+      const card = (c, up, cls) => {
+        if (!up) return el("div", { class: "eg-card back " + (cls || "") });
+        return el("div", { class: "eg-card" + (isRed(c.s) ? " red" : "") + " " + (cls || "") }, el("div", { class: "ci" }, el("b", {}, RK[c.r]), el("i", {}, SU[c.s])), el("div", { class: "cc" + (c.r > 10 ? " face" : "") }, c.r > 10 ? RK[c.r] : SU[c.s]));
+      };
+      const alive = () => [0, 1, 2, 3].filter(p => hands[p].length);
+      const nextAlive = p => { for (let i = 1; i <= 4; i++) { const q = (p + i) % 4; if (hands[q].length) return q; } return -1; };
+      const srcOf = p => nextAlive(p);
+      const sortH = h => h.sort((a, b) => a.r - b.r || a.s - b.s);
+      function takePairs(h) {
+        const by = {}; h.forEach(c => (by[c.r] = by[c.r] || []).push(c)); const pairs = [];
+        for (const r in by) { const a = by[r]; while (a.length >= 2) pairs.push([a.pop(), a.pop()]); }
+        return pairs;
+      }
+      function fan(cards, o) {
+        const W = Math.min(wrap.clientWidth || 340, innerWidth - 60, 440) - 12, n = cards.length, cw = o.cw;
+        const step = n > 1 ? Math.min(cw * 0.78, (W - cw) / (n - 1)) : 0;
+        const d = el("div", { class: "sh-fan" + (o.act ? " act" : ""), style: `--cw:${cw}px` });
+        cards.forEach((c, i) => {
+          const e = card(c, o.up, o.cls ? o.cls(c, i) : ""); if (i) e.style.marginLeft = (step - cw) + "px";
+          if (o.click) e.addEventListener("click", () => o.click(i)); d.append(e);
+        });
+        return d;
+      }
+      function status() {
+        const s = stats();
+        ctx.status(`<span class="pill">Pairs out ${discards}</span><span class="pill">Streak ${s.cur} · Best ${s.best}</span>${s.ls > 1 ? `<span class="pill" style="color:var(--hot)">Lost ${s.ls} in a row</span>` : ""}<span class="pill" style="color:${over ? "var(--muted)" : "var(--accent)"}">${over ? "Game over" : firstPhase ? "Dealing…" : cur === 0 ? "Your turn" : NM[cur] + " is drawing"}</span>`);
+      }
+      function render() {
+        seatsEl.innerHTML = "";
+        const myTurn = cur === 0 && !busy && !over, src = !over && hands[cur].length ? srcOf(cur) : -1;
+        for (let p = 1; p < 4; p++) {
+          const n = hands[p].length, mini = el("div", { class: "sh-mini" });
+          for (let i = 0; i < Math.min(n, 8); i++) mini.append(card(null, false));
+          const tag = n ? `${n} card${n > 1 ? "s" : ""}` : "✓ safe";
+          seatsEl.append(el("div", { class: "sh-seat" + (cur === p && !over ? " cur" : "") + (src === p && cur === 0 ? " src" : "") + (n ? "" : " out") },
+            el("div", { class: "sh-av" }, AV[p]), el("div", { class: "sh-nm" }, NM[p]), n ? mini : el("div", { style: "height:34px" }), el("div", { class: "sh-tag" }, tag)));
+        }
+        felt.innerHTML = "";
+        const pr = el("div", { class: "sh-pair" });
+        if (lastPair) lastPair.forEach(c => pr.append(card(c, true, "land"))); else { pr.append(card(null, false, "ph"), card(null, false, "ph")); }
+        felt.append(el("div", { class: "sh-tag", style: "color:#fff9" }, discards ? `Discarded pairs: ${discards}` : "Pairs go here"), pr, el("div", { class: "sh-msg" }, msg));
+        lane.innerHTML = "";
+        if (myTurn && src > 0) {
+          lane.append(el("div", { class: "sh-tag" }, `Tap a card to draw from ${NM[src]}`),
+            fan(hands[src], { cw: 46, up: false, act: true, click: i => drawMine(src, i), cls: (c, i) => fx.pickSrc === i ? "pk" : "" }));
+        } else if (hands[0].length === 0 && !over) {
+          lane.append(el("div", { class: "sh-tag" }, "You're safe! Watching the others…"), fast ? null : el("button", { class: "eg-btn", onclick: () => { fast = true; render(); } }, "Fast forward"));
+        } else if (!over && !myTurn) lane.append(el("div", { class: "sh-tag" }, cur === 0 ? "" : `${NM[cur]} is choosing a card${src === 0 ? " from your hand" : ""}…`));
+        mine.innerHTML = "";
+        const h = hands[0];
+        if (h.length) mine.append(fan(h, { cw: 50, up: true, cls: c => (c.id === newId ? "new" : "") + (fx.pairIds && fx.pairIds.has(c.id) ? " pair takeUp" : "") + (fx.pickMe === c.id ? " pk" : "") }));
+        status();
+      }
+      function end() {
+        over = true; busy = true; render();
+        const loser = alive()[0], s = stats();
+        s.g++; if (loser === 0) { s.l++; s.cur = 0; s.ls++; } else { s.cur++; s.best = Math.max(s.best, s.cur); s.ls = 0; }
+        ctx.store.set("shayeb-stats", s); if (loser !== 0) ctx.submit(s.cur);
+        ctx.sfx(loser === 0 ? "lose" : "win"); status();
+        ctx.timeout(() => ctx.over(loser === 0 ? "You are the Shayeb! 👴" : `${NM[loser]} is the Shayeb!`,
+          (loser === 0 ? "You were stuck with the lone King. " : "You're safe this time. ") + `Survival streak <b>${s.cur}</b> · best <b>${s.best}</b>${s.ls > 1 ? ` · lost ${s.ls} in a row` : ""}.`), 500);
+      }
+      const wait = fn => fast && hands[0].length === 0 ? ctx.timeout(fn, 250) : ctx.think(fn);
+
+      // discard pairs one by one (animated), then cb
+      function discardLoop(p, cb) {
+        const pairs = takePairs(hands[p].slice());
+        if (!pairs.length) return cb();
+        const [a, b] = pairs[0];
+        fx.pairIds = new Set(p === 0 ? [a.id, b.id] : []); lastPair = null; render();
+        ctx.timeout(() => {
+          hands[p] = hands[p].filter(c => c !== a && c !== b); discards++; lastPair = [a, b]; fx = {}; newId = null;
+          msg = `${NM[p]} discards a pair of ${RK[a.r]}s`; ctx.sfx("click"); render();
+          ctx.timeout(() => discardLoop(p, cb), p === 0 ? 260 : 170);
+        }, p === 0 ? 260 : 120);
+      }
+      function startGame() {
+        const d = shuffle(deck52()); const ki = d.findIndex(c => c.r === 13 && c.s === Math.floor(Math.random() * 4)); d.splice(ki >= 0 ? ki : d.findIndex(c => c.r === 13), 1);
+        hands = [[], [], [], []]; d.forEach((c, i) => hands[i % 4].push(c)); sortH(hands[0]);
+        msg = "Dealing… 51 cards (one King removed)"; render();
+        let p = 0;
+        const go = () => {
+          if (p === 4) { firstPhase = false; msg = "Let's play!"; return turn(); }
+          const q = p++; msg = `${NM[q]} discards pairs…`; render(); discardLoop(q, () => ctx.timeout(go, 120));
+        };
+        ctx.timeout(go, 900);
+      }
+      function turn() {
+        if (alive().length <= 1) return end();
+        if (!hands[cur].length) cur = nextAlive(cur);
+        busy = cur !== 0; render();
+        if (cur !== 0) wait(cpuDraw);
+      }
+      function cpuDraw() {
+        const s = srcOf(cur), i = Math.floor(Math.random() * hands[s].length);
+        doDraw(cur, s, i);
+      }
+      function drawMine(s, i) { if (busy || over) return; busy = true; doDraw(0, s, i); }
+      function doDraw(p, s, i) {
+        const c = hands[s][i];
+        fx = s === 0 ? { pickMe: c.id } : (p === 0 ? { pickSrc: i } : {});
+        msg = p === 0 ? `You pick a card from ${NM[s]}…` : `${NM[p]} picks a card ${s === 0 ? "from you" : "from " + NM[s]}…`; ctx.sfx("click"); render();
+        ctx.timeout(() => {
+          hands[s].splice(i, 1); hands[p].push(c); if (p === 0) sortH(hands[0]);
+          fx = {}; newId = p === 0 ? c.id : null; ctx.sfx("flip");
+          msg = p === 0 ? `You drew ${cname(c)}` : s === 0 ? `${NM[p]} took your ${cname(c)}` : `${NM[p]} drew a card from ${NM[s]}`;
+          const mate = hands[p].find(x => x !== c && x.r === c.r);
+          if (mate && p === 0) fx = { pairIds: new Set([c.id, mate.id]) };
+          render();
+          ctx.timeout(() => {
+            const fin = () => {
+              newId = null; fx = {};
+              const outs = [s, p].filter(q => !hands[q].length); if (outs.length) { msg = outs.map(q => NM[q] === "You" ? "You're out — safe!" : NM[q] + " is out — safe!").join(" "); ctx.sfx("coin"); }
+              cur = nextAlive(p) < 0 ? p : nextAlive(p); render(); ctx.timeout(turn, outs.length ? 700 : 150);
+            };
+            if (mate) {
+              ctx.timeout(() => {
+                hands[p] = hands[p].filter(x => x !== c && x !== mate); discards++; lastPair = [c, mate]; ctx.sfx("coin");
+                msg = (p === 0 ? "You" : NM[p]) + ` pair${p === 0 ? "" : "s"} up ${RK[c.r]}s and discard${p === 0 ? "" : "s"}`; fx = {}; render(); ctx.timeout(fin, 500);
+              }, p === 0 ? 350 : 0);
+            } else fin();
+          }, 650);
+        }, 650);
+      }
+      ctx.on(window, "resize", () => { if (hands) render(); });
+      startGame();
+    }
+  });
+
+  /* ============================ SEEGA ============================ */
+  const SE_CSS = `
+.se-wrap{width:min(92vw,420px);display:flex;flex-direction:column;gap:10px;align-items:center}
+.se-board{position:relative;width:100%;aspect-ratio:1;border-radius:14px;border:3px solid #7a5a1c;background:#b88f45;box-shadow:0 8px 24px #0009,0 0 0 3px #2a1d06;overflow:hidden;touch-action:manipulation}
+.se-grid{position:absolute;inset:0;display:grid;grid-template:repeat(5,1fr)/repeat(5,1fr)}
+.se-cell{position:relative;cursor:pointer;border:1px solid #0003}
+.se-cell.a{background:#d6b26a}.se-cell.b{background:#c39c50}
+.se-cell.c::before{content:"☥";position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(18px,7vw,32px);color:#7a5a1c;opacity:.55}
+.se-cell:hover{filter:brightness(1.08)}
+.se-cell.last{box-shadow:inset 0 0 0 3px #ffb54788}
+.se-cell.sel{box-shadow:inset 0 0 0 3px var(--accent)}
+.se-cell.mv::after{content:"";position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:#1b8f7aaa;box-shadow:0 0 8px #2ee6c4}
+.se-cell.cp::after{content:"";position:absolute;inset:14%;border-radius:50%;border:3px solid #e03a3a;background:#e03a3a33;animation:sePulse .8s infinite}
+@keyframes sePulse{50%{transform:scale(.88)}}
+.se-pcs{position:absolute;inset:0;pointer-events:none}
+.se-pc{position:absolute;width:20%;height:20%;padding:3.2%;transition:left .28s ease,top .28s ease,transform .3s,opacity .3s}
+.se-pc i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 3px 5px #0008,inset 0 -3px 5px #0004}
+.se-pc.p1 i{background:radial-gradient(circle at 35% 30%,#ffc0d3,#ff5c8a 45%,#b8174b)}
+.se-pc.p2 i{background:radial-gradient(circle at 35% 30%,#b8fff0,#3fe0c4 45%,#0b8571)}
+.se-pc.new{animation:sePop .3s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes sePop{from{transform:scale(0)}}
+.se-pc.dead{transform:scale(1.5);opacity:0}
+.se-pc.sel i{box-shadow:0 0 0 3px var(--accent),0 0 14px var(--accent)}
+.se-info{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;min-height:36px}
+.se-hint{font-size:13px;color:var(--muted);text-align:center;min-height:18px}
+`;
+  const SDIR = [[0, -1], [0, 1], [-1, 0], [1, 0]], SN1 = [], SN2 = [];
+  for (let i = 0; i < 25; i++) {
+    const x = i % 5, y = (i / 5) | 0, f = k => { const X = x + SDIR[k][0], Y = y + SDIR[k][1]; return X < 0 || Y < 0 || X > 4 || Y > 4 ? -1 : Y * 5 + X; };
+    const g = k => { const X = x + SDIR[k][0] * 2, Y = y + SDIR[k][1] * 2; return X < 0 || Y < 0 || X > 4 || Y > 4 ? -1 : Y * 5 + X; };
+    SN1.push([0, 1, 2, 3].map(f)); SN2.push([0, 1, 2, 3].map(g));
+  }
+  const sCaps = (b, to, who) => { const o = []; for (let k = 0; k < 4; k++) { const a = SN1[to][k], c = SN2[to][k]; if (a >= 0 && c >= 0 && a !== 12 && b[a] === 3 - who && b[c] === who) o.push(a); } return o; };
+  function sMoves(b, who, chain) {
+    const out = [], from = chain >= 0 ? [chain] : [];
+    if (chain < 0) for (let i = 0; i < 25; i++) if (b[i] === who) from.push(i);
+    for (const i of from) for (let k = 0; k < 4; k++) {
+      const t = SN1[i][k]; if (t < 0 || b[t]) continue;
+      b[i] = 0; b[t] = who; const n = sCaps(b, t, who).length; b[t] = 0; b[i] = who;
+      if (chain >= 0 && !n) continue;
+      out.push({ f: i, t, n });
+    }
+    return out.sort((a, c) => c.n - a.n);
+  }
+  function sApply(b, m, who) {
+    const nb = b.slice(); nb[m.f] = 0; nb[m.t] = who; const caps = sCaps(nb, m.t, who); caps.forEach(a => nb[a] = 0);
+    let chain = -1; if (caps.length && sMoves(nb, who, m.t).length) chain = m.t;
+    return { b: nb, caps, chain };
+  }
+  const sCount = (b, w) => { let n = 0; for (let i = 0; i < 25; i++) if (b[i] === w) n++; return n; };
+  function sEval(b, me) {
+    const o = 3 - me; let v = (sCount(b, me) - sCount(b, o)) * 10;
+    v += (sMoves(b, me, -1).length - sMoves(b, o, -1).length) * 0.4;
+    v += b[12] === me ? 1.5 : b[12] === o ? -1.5 : 0;
+    return v;
+  }
+  function sSearch(b, who, chain, depth, al, be, me, passed) {
+    const o = 3 - who, cm = sCount(b, me), co = sCount(b, 3 - me);
+    if (!cm) return -1000 - depth; if (!co) return 1000 + depth;
+    let mv = sMoves(b, who, chain);
+    if (!mv.length && chain < 0) {
+      if (passed) return (cm - co) * 100;
+      return sSearch(b, o, -1, depth, al, be, me, true);
+    }
+    if (depth <= 0) return sEval(b, me);
+    const max = who === me; let best = max ? -Infinity : Infinity;
+    const acts = mv.map(m => ({ m })); if (chain >= 0) acts.push({ end: true });
+    for (const a of acts) {
+      let v;
+      if (a.end) v = sSearch(b, o, -1, depth - 1, al, be, me, false);
+      else { const r = sApply(b, a.m, who); v = r.chain >= 0 ? sSearch(r.b, who, r.chain, depth, al, be, me, false) : sSearch(r.b, o, -1, depth - 1, al, be, me, false); }
+      if (max) { if (v > best) best = v; if (best > al) al = best; } else { if (v < best) best = v; if (best < be) be = best; }
+      if (al >= be) break;
+    }
+    return best;
+  }
+
+  registerGame({
+    id: "seega", name: "Seega · سيجة", icon: "🏺", cat: "egypt", modes: ["solo", "duo"], soloLabel: "vs CPU",
+    tags: "egyptian ancient board custodian capture strategy",
+    help: "5×5 board, 12 pieces each. <b>Placement:</b> take turns placing <b>two pieces</b> at a time on any empty square except the centre ☥. <b>Movement:</b> whoever placed last moves first. Move one piece one step (up/down/left/right) into an empty square. <b>Sandwich</b> an enemy piece between your moved piece and another of yours to capture it (several at once). A piece that captured may keep moving if it can capture again — tap <b>End turn</b> to stop. A piece on the centre can't be captured. If you have no move, your turn is skipped. Eliminate every enemy piece to win; after <b>40 moves without a capture</b> the player with more pieces wins.",
+    init(root, ctx) {
+      const el = ctx.el, duo = ctx.mode === "duo", cols = [null, ctx.colors.p1, ctx.colors.p2];
+      root.append(el("style", { html: CSS + SE_CSS }));
+      const names = duo ? [null, "Player 1", "Player 2"] : [null, "You", "CPU"];
+      const isCpu = w => !duo && w === 2;
+      const first = Math.random() < 0.5 ? 1 : 2;
+      let b = new Array(25).fill(0), phase = "place", turn = first, placedThisTurn = 0, toPlace = [0, 12, 12], mover = 3 - first;
+      let chain = -1, sel = -1, nc = 0, busy = false, over = false, last = [], pieceAt = new Array(25).fill(null), pid = 0, hintMsg = "";
+      const wrap = el("div", { class: "se-wrap" }), info = el("div", { class: "se-info" }), board = el("div", { class: "se-board" }), grid = el("div", { class: "se-grid" }), pcs = el("div", { class: "se-pcs" }), hint = el("div", { class: "se-hint" });
+      const endBtn = el("button", { class: "eg-btn pri", style: "display:none", onclick: () => endChain() }, "End turn");
+      board.append(grid, pcs); wrap.append(info, board, hint, endBtn); root.append(wrap);
+      const cells = [];
+      for (let i = 0; i < 25; i++) { const c = el("div", { class: "se-cell " + (((i % 5) + (i / 5 | 0)) % 2 ? "b" : "a") + (i === 12 ? " c" : "") }); c.addEventListener("click", () => onCell(i)); grid.append(c); cells.push(c); }
+      const pos = (e, i) => { e.style.left = (i % 5) * 20 + "%"; e.style.top = ((i / 5) | 0) * 20 + "%"; };
+      function addPiece(i, who, isNew) { const e = el("div", { class: `se-pc p${who}${isNew ? " new" : ""}` }, el("i")); pos(e, i); pcs.append(e); pieceAt[i] = e; }
+      function killPiece(i) { const e = pieceAt[i]; pieceAt[i] = null; if (!e) return; e.classList.add("dead"); ctx.timeout(() => e.remove(), 400); }
+      function slide(f, t) { const e = pieceAt[f]; pieceAt[f] = null; pieceAt[t] = e; pos(e, t); }
+      function status() {
+        const c1 = sCount(b, 1), c2 = sCount(b, 2);
+        const who = over ? "" : `<span class="pill" style="color:${cols[turn]}">${duo ? names[turn] : turn === 1 ? "Your" : "CPU's"}${duo ? "" : " turn"}${duo ? "'s turn" : ""}</span>`;
+        const ph = phase === "place" ? `<span class="pill">Placing ${placedThisTurn}/2 · left ${toPlace[turn]}</span>` : `<span class="pill">Quiet ${nc}/40</span>`;
+        ctx.status(`<span class="pill" style="color:${cols[1]}">${names[1]} ${phase === "place" ? 12 - toPlace[1] : c1}</span><span class="pill" style="color:${cols[2]}">${names[2]} ${phase === "place" ? 12 - toPlace[2] : c2}</span>${over ? "" : ph}${who}`);
+      }
+      function paint() {
+        cells.forEach((c, i) => c.classList.remove("mv", "cp", "sel", "last")); [...pcs.children].forEach(p => p.classList.remove("sel"));
+        last.forEach(i => cells[i].classList.add("last"));
+        const human = !over && !busy && !isCpu(turn);
+        if (phase === "move" && human) {
+          const from = chain >= 0 ? chain : sel;
+          if (from >= 0) { cells[from].classList.add("sel"); if (pieceAt[from]) pieceAt[from].classList.add("sel"); for (const m of sMoves(b, turn, chain)) if (m.f === from) cells[m.t].classList.add(m.n ? "cp" : "mv"); }
+        }
+        endBtn.style.display = human && chain >= 0 ? "" : "none";
+        hint.textContent = over ? "" : hintMsg;
+        status();
+      }
+      function note(m) { hintMsg = m; }
+      function begin() {
+        if (over) return;
+        if (phase === "move") {
+          if (!sMoves(b, turn, -1).length) {
+            const o = 3 - turn;
+            if (!sMoves(b, o, -1).length) return finish("stuck");
+            note(`${names[turn]} ${duo || turn === 2 ? "has" : "have"} no legal move — turn skipped.`); ctx.sfx("hit");
+            turn = o; busy = true; paint(); return ctx.timeout(() => { busy = false; begin(); }, 1000);
+          }
+        }
+        busy = isCpu(turn); paint();
+        if (isCpu(turn)) { if (chain >= 0) ctx.timeout(cpuAct, 550); else ctx.think(cpuAct); }
+      }
+      function place(i) {
+        b[i] = turn; addPiece(i, turn, true); toPlace[turn]--; placedThisTurn++; last = [i]; ctx.sfx("click");
+        if (placedThisTurn === 2) {
+          placedThisTurn = 0;
+          if (!toPlace[1] && !toPlace[2]) {
+            phase = "move"; turn = mover; last = []; note(`Movement begins — ${names[mover]} ${duo || mover === 2 ? "moves" : "move"} first (placed last).`);
+            ctx.sfx("coin"); return begin();
+          }
+          turn = 3 - turn; note(`${names[turn]} — place two pieces.`);
+          return begin();
+        }
+        paint();
+      }
+      function onCell(i) {
+        if (over || busy || isCpu(turn)) return;
+        if (phase === "place") { if (i !== 12 && !b[i]) { place(i); if (isCpu(turn) && phase === "place") busy = true; } return; }
+        if (chain < 0 && b[i] === turn) { sel = i; ctx.sfx("click"); return paint(); }
+        const from = chain >= 0 ? chain : sel;
+        if (from >= 0) { const m = sMoves(b, turn, chain).find(m => m.f === from && m.t === i); if (m) return doMove(m); }
+        if (chain < 0) { sel = -1; paint(); }
+      }
+      function doMove(m) {
+        const who = turn, r = sApply(b, m, who);
+        busy = true; slide(m.f, m.t); b = r.b; last = [m.f, m.t]; sel = -1; ctx.sfx("move");
+        if (r.caps.length) { nc = 0; ctx.timeout(() => { r.caps.forEach(killPiece); ctx.sfx("hit"); paint(); }, 280); } else nc++;
+        chain = r.chain; paint();
+        const cnt = sCount(b, 3 - who);
+        ctx.timeout(() => {
+          if (!cnt) return finish("elim", who);
+          if (chain >= 0) { note(isCpu(who) ? "" : "Keep capturing, or end your turn."); return begin(); }
+          if (nc >= 40) return finish("quiet");
+          turn = 3 - who; note(r.caps.length ? `${names[who]} captured ${r.caps.length}!` : ""); begin();
+        }, r.caps.length ? 650 : 350);
+      }
+      function endChain() { if (chain < 0 || busy || over) return; chain = -1; note(""); turn = 3 - turn; if (nc >= 40) return finish("quiet"); begin(); }
+      function cpuAct() {
+        if (phase === "place") return cpuPlace();
+        const me = 2; let best = null, bv = -Infinity;
+        const acts = sMoves(b, me, chain).map(m => ({ m })); if (chain >= 0) acts.push({ end: true });
+        for (const a of acts) {
+          let v;
+          if (a.end) v = sSearch(b, 1, -1, 2, -Infinity, Infinity, me, false);
+          else { const r = sApply(b, a.m, me); v = r.chain >= 0 ? sSearch(r.b, me, r.chain, 2, -Infinity, Infinity, me, false) : sSearch(r.b, 1, -1, 2, -Infinity, Infinity, me, false); }
+          v += Math.random() * 0.3; if (v > bv) { bv = v; best = a; }
+        }
+        if (best.end) return endChain();
+        doMove(best.m);
+      }
+      function cpuPlace() {
+        const emp = []; for (let i = 0; i < 25; i++) if (i !== 12 && !b[i]) emp.push(i);
+        const me = 2, mine = i => { let s = 0; for (let k = 0; k < 4; k++) { const a = SN1[i][k]; if (a >= 0 && b[a] === me) s += 1.5; if (a >= 0 && b[a] === 1) s -= 0.3; } return s; };
+        const nearC = i => SN1[12].includes(i);
+        let bi = -1, bs = -Infinity;
+        for (const i of emp) {
+          let s = mine(i) + Math.random() * 1.2;
+          if ([0, 4, 20, 24].includes(i)) s += 1.2; else if (i % 5 === 0 || i % 5 === 4 || i < 5 || i > 19) s += 0.5;
+          if (nearC(i)) { const have = SN1[12].filter(a => b[a] === me).length; s += mover === me ? (have ? -0.5 : 3.5) : -0.8; }
+          if (s > bs) { bs = s; bi = i; }
+        }
+        place(bi);
+        if (isCpu(turn) && phase === "place") ctx.timeout(() => { busy = true; cpuPlace(); }, 450);
+      }
+      function finish(kind, w) {
+        over = true; busy = true; chain = -1; paint();
+        const c1 = sCount(b, 1), c2 = sCount(b, 2);
+        let win = kind === "elim" ? w : c1 > c2 ? 1 : c2 > c1 ? 2 : 0;
+        const why = kind === "elim" ? "All enemy pieces captured." : kind === "quiet" ? "40 moves without a capture — more pieces wins." : "Neither side can move — more pieces wins.";
+        ctx.sfx(win === 0 ? "click" : (!duo && win === 2) ? "lose" : "win");
+        if (!duo && win === 1) ctx.submit(c1 - c2);
+        ctx.timeout(() => ctx.over(win === 0 ? "Draw!" : duo ? `${names[win]} wins!` : win === 1 ? "You win!" : "CPU wins", `${why}<br>Pieces left: <b>${c1}</b> – <b>${c2}</b>.`), 400);
+      }
+      note(`${names[turn]} — place two pieces on any square except the centre.`);
+      begin();
+    }
+  });
+
+  /*__NEXT__*/
 })();
 
 </script>
